@@ -21,8 +21,8 @@ class BannerVenda(GridLayout):
         foto_produto = kwargs["foto_produto"]
         data = kwargs["data"]
         unidade = kwargs["unidade"]
-        quantidade = kwargs["quantidade"]
-        preco = kwargs["preco"]
+        quantidade = float(kwargs["quantidade"])
+        preco = float(kwargs["preco"])
 
 
         esquerda = FloatLayout()
@@ -43,7 +43,7 @@ class BannerVenda(GridLayout):
         direita = FloatLayout()
         direita_labe_data = Label(text=f"Data: {data}", size_hint=(1, 0.33), pos_hint={"right": 1, "top": 0.9})
         direita_label_preco = Label(text=f"Preço: R${preco:,.2f}", size_hint=(1, 0.33), pos_hint={"right": 1, "top": 0.65})
-        direita_label_quantidade = Label(text=f"Quantidade: {quantidade} {unidade}", size_hint=(1, 0.33), pos_hint={"right": 1, "top": 0.4})
+        direita_label_quantidade = Label(text=f"{quantidade} {unidade}", size_hint=(1, 0.33), pos_hint={"right": 1, "top": 0.4})
 
         direita.add_widget(direita_labe_data)
         direita.add_widget(direita_label_preco)

@@ -14,7 +14,7 @@ class BannerVendedor(FloatLayout):
         self.bind(pos=self.atualizar_rec, size=self.atualizar_rec)
 
         id_vendedor = kwargs["id_vendedor"]
-        print(id_vendedor)
+
         link = f'https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/.json?orderBy="id_vendedor"&equalTo="{id_vendedor}"'
         requisicao = requests.get(link)
         requisicao_dic = requisicao.json()
@@ -32,8 +32,6 @@ class BannerVendedor(FloatLayout):
         self.add_widget(imagem)
         self.add_widget(label_id)
         self.add_widget(label_total)
-
-
 
     def atualizar_rec(self, *args):
         self.rec.pos = self.pos

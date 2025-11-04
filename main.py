@@ -9,10 +9,14 @@ import os
 from functools import partial
 from myfirebase import MyFirebase
 from bannervendedor import BannerVendedor
+from datetime import date
 
 
 GUI = Builder.load_file('main.kv')
 class MainApp(App):
+    cliente = None
+    produto = None
+    unidade = None
 
     def build(self):
         self.firebase = MyFirebase()
@@ -27,6 +31,31 @@ class MainApp(App):
             imagem = ImageButton(source=f"icones/fotos_perfil/{foto}", on_release=partial(self.mudar_foto_perfil, foto))
             lista_fotos.add_widget(imagem)
 
+        # Carregar as fotos dos Clientes
+        arquivos = os.listdir("icones/fotos_clientes")
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        lista_clientes = pagina_adicionarvendas.ids["lista_clientes"]
+        for foto_cliente in arquivos:
+            imagem = ImageButton(source=f"icones/fotos_clientes/{foto_cliente}", on_release=partial(self.selecionar_cliente, foto_cliente))
+            label = LabelButton(text=foto_cliente.replace(".png", "").capitalize(), on_release=partial(self.selecionar_cliente, foto_cliente))
+            lista_clientes.add_widget(imagem)
+            lista_clientes.add_widget(label)
+
+        # Carregar as fotos dos Produtos
+        arquivos = os.listdir("icones/fotos_produtos")
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        lista_produtos = pagina_adicionarvendas.ids["lista_produtos"]
+        for foto_produto in arquivos:
+            imagem = ImageButton(source=f"icones/fotos_produtos/{foto_produto}", on_release=partial(self.selecionar_produto, foto_produto))
+            label = LabelButton(text=foto_produto.replace(".png", "").capitalize(), on_release=partial(self.selecionar_produto, foto_produto))
+            lista_produtos.add_widget(imagem)
+            lista_produtos.add_widget(label)
+
+        # Carregar a data
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        label_data = pagina_adicionarvendas.ids["label_data"]
+        label_data.text = f"Data: {date.today().strftime('%d/%m/%Y')}"
+
         #Carrega as infos do usuário
         self.carregar_infos_usuario()
 
@@ -39,8 +68,7 @@ class MainApp(App):
             self.id_token = id_token
 
             # Pegar informações do usuário
-            requisicao = requests.get(
-                f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}.json")
+            requisicao = requests.get(f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}.json")
             requisicao_dic = requisicao.json()
 
             # Preencher foto do perfil
@@ -62,30 +90,31 @@ class MainApp(App):
             homepage.ids["label_total_vendas"].text = f"[color=#000]Total de Vendas:[/color] [b]R$ {total_vendas}[/b]"
 
             # Preencher Equipe
-            self.equipe = requisicao_dic["equipe"]
+            equipe = requisicao_dic["equipe"]
+            self.equipe = equipe
 
             # Peencher lista de vendas
             try:
-                vendas = requisicao_dic['vendas'][1:]
+                vendas = requisicao_dic['vendas']
                 self.vendas = vendas
                 pagina_homepage = self.root.ids["homepage"]
                 lista_vendas = pagina_homepage.ids["lista_vendas"]
-                for venda in vendas:
+                for id_venda in vendas:
+                    venda = vendas[id_venda]
                     banner = BannerVenda(
-                        cliente=venda.get("cliente", ""),
-                        foto_cliente=venda.get("foto_cliente", ""),
-                        produto=venda.get("produto", ""),
-                        foto_produto=venda.get("foto_produto", ""),
-                        data=venda.get("data", ""),
-                        preco=venda.get("preco", ""),
-                        unidade=venda.get("unidade", ""),
-                        quantidade=venda.get("quantidade", "")
+                        cliente=venda["cliente"],
+                        foto_cliente=venda["foto_cliente"],
+                        produto=venda["produto"],
+                        foto_produto=venda["foto_produto"],
+                        data=venda["data"],
+                        preco=venda["preco"],
+                        unidade=venda["unidade"],
+                        quantidade=venda["quantidade"]
                     )
                     lista_vendas.add_widget(banner)
 
             except Exception as e:
-                import traceback
-                print(f"Erro dentro do try:\n{e}", traceback.format_exc())
+                print(f"Erro dentro do try: - {e}")
 
 
             # Preencher Equipe de vendedores
@@ -108,7 +137,6 @@ class MainApp(App):
         gerenciador_telas.current = id_tela
 
     def mudar_foto_perfil(self, foto, *args):
-        print(foto)
         foto_perfil = self.root.ids["foto_perfil"]
         foto_perfil.source = f"icones/fotos_perfil/{foto}"
 
@@ -134,14 +162,165 @@ class MainApp(App):
             if id_vendedor_adicionado in equipe:
                 mensagem_texto.text = "Vendedor já faz parte da equipe!"
             else:
-                self.equipe = self.equipe + f", {id_vendedor_adicionado}"
+                self.equipe = self.equipe + f",{id_vendedor_adicionado}"
                 info = f'{{"equipe": "{self.equipe}"}}'
-                requests.patch(f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}.json",
-                               data=info)
+                requests.patch(f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}.json", data=info)
                 mensagem_texto.text = "Vendedor Adicionado com sucesso!"
+
                 # Adicionar um novo banner na lista de vendedores
                 pagina_listavendedores = self.root.ids["listarvendedorespage"]
                 lista_vendedores = pagina_listavendedores.ids["lista_vendedores"]
                 banner_vendedor = BannerVendedor(id_vendedor=id_vendedor_adicionado)
                 lista_vendedores.add_widget(banner_vendedor)
+
+    def selecionar_cliente(self, foto, *args):
+        self.cliente = foto.replace(".png", "")
+        # Pintar de branco todas as palavras
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        lista_clientes = pagina_adicionarvendas.ids["lista_clientes"]
+
+        for item in list(lista_clientes.children):
+            item.color = (1, 1, 1, 1)
+
+            # Pintar de azul  a palavras do item selecionado
+            # foto -> carrefour.png / Label -> Carrefour -> carrefour(lower) -> carrefour.png
+            try:
+                texto = item.text
+                texto = texto.lower() + ".png"
+                if foto == texto:
+                    item.color = (0, 207/255, 219/255, 1)
+            except:
+                pass
+
+    def selecionar_produto(self, foto, *args):
+        self.produto = foto.replace(".png", "")
+        # Pintar de branco todas as palavras
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        lista_produtos = pagina_adicionarvendas.ids["lista_produtos"]
+
+        for item in list(lista_produtos.children):
+            item.color = (1, 1, 1, 1)
+
+            # Pintar de azul  a palavras do item selecionado
+            try:
+                texto = item.text
+                texto = texto.lower() + ".png"
+                if foto == texto:
+                    item.color = (0, 207/255, 219/255, 1)
+            except:
+                pass
+    def selecionar_unidade(self, id_label, *args):
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        self.unidade = id_label.replace("unidade_", "")
+        # Pintar todo mundo de branco
+        pagina_adicionarvendas.ids["unidade_kg"].color = (1, 1, 1, 1)
+        pagina_adicionarvendas.ids["unidade_unidades"].color = (1, 1, 1, 1)
+        pagina_adicionarvendas.ids["unidade_litros"].color = (1, 1, 1, 1)
+
+        # Pintar o cara selecionado de azul
+        pagina_adicionarvendas.ids[id_label].color = (0, 207/255, 219/255, 1)
+
+
+    def adicionar_venda(self):
+        cliente = self.cliente
+        produto = self.produto
+        unidade = self.unidade
+        pagina_adicionarvendas = self.root.ids["adicionarvendaspage"]
+        data = pagina_adicionarvendas.ids["label_data"].text.replace("Data: ", "")
+        preco = pagina_adicionarvendas.ids["preço_total"].text
+        quantidade =pagina_adicionarvendas.ids["quantidade"].text
+
+        if not cliente:
+            pagina_adicionarvendas.ids["label_selecione_cliente"].color = (1, 0, 0, 1)
+        if not produto:
+            pagina_adicionarvendas.ids["label_selecione_produto"].color = (1, 0, 0, 1)
+        if not unidade:
+            pagina_adicionarvendas.ids["unidade_kg"].color = (1, 0, 0, 1)
+            pagina_adicionarvendas.ids["unidade_unidades"].color = (1, 0, 0, 1)
+            pagina_adicionarvendas.ids["unidade_litros"].color = (1, 0, 0, 1)
+        if not preco:
+            pagina_adicionarvendas.ids["label_preco"].color = (1, 0, 0, 1)
+        else:
+            try:
+                preco = float(preco)
+            except:
+                pagina_adicionarvendas.ids["label_preco"].color = (1, 0, 0, 1)
+        if not quantidade:
+            pagina_adicionarvendas.ids["label_quantidade"].color = (1, 0, 0, 1)
+        else:
+            try:
+                quantidade = float(quantidade)
+            except:
+                pagina_adicionarvendas.ids["label_preco"].color = (1, 0, 0, 1)
+
+        # Dado que ele preencheu tudo, vamos executar o código de adicionar venda
+        if self.cliente and produto and unidade and preco and quantidade and (type(preco) == float) and (type(quantidade) == float):
+            foto_produto = produto + ".png"
+            foto_cliente = cliente + ".png"
+
+            info = f'{{"cliente": "{cliente}", "produto": "{produto}", "foto_cliente": "{foto_cliente}", '\
+                    f'"foto_produto": "{foto_produto}", "data": "{data}", "unidade": "{unidade}", '\
+                    f'"preco": "{preco}", "quantidade": "{quantidade}"}}'
+            requests.post(f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}/vendas.json", data=info)
+
+            banner = BannerVenda(cliente=cliente, produto=produto, foto_cliente=foto_cliente, foto_produto=foto_produto,
+                                    data=data, preco=preco, quantidade=quantidade, unidade=unidade)
+            pagina_homepage = self.root.ids["homepage"]
+            lista_vendas = pagina_homepage.ids["lista_vendas"]
+            lista_vendas.add_widget(banner)
+
+            requisicao = requests.get(f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}/total_vendas.json")
+            total_vendas = float(requisicao.json())
+            total_vendas += preco
+            info = f'{{"total_vendas": "{total_vendas}"}}'
+            requests.patch(f"https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/{self.local_id}.json", data=info)
+            homepage = self.root.ids["homepage"]
+            homepage.ids["label_total_vendas"].text = f"[color=#000]Total de Vendas:[/color] [b]R$ {total_vendas}[/b]"
+            self.mudar_tela("homepage")
+
+        self.cliente = None
+        self.produto = None
+        self.unidade = None
+
+    def carregar_todas_vendas(self):
+        # Preencher a pagina todasvendaspage
+        # Pegar informações da empresa
+        requisicao = requests.get(f'https://aplicativovendashash-5bec0-default-rtdb.firebaseio.com/.json?orderBy="id_vendedor"')
+        requisicao_dic = requisicao.json()
+        print(requisicao_dic)
+
+        # Preencher foto do perfil
+        foto_perfil = self.root.ids["foto_perfil"]
+        foto_perfil.source = f"icones/fotos_perfil/hash.png"
+
+        pagina_todasvendas = self.root.ids["todasvendaspage"]
+        lista_vendas = pagina_todasvendas.ids["lista_vendas"]
+
+        total_vendas = 0
+        for local_id_usuario in requisicao_dic:
+            try:
+                vendas = requisicao_dic[local_id_usuario]["vendas"]
+                for id_venda in vendas:
+                    venda = vendas[id_venda]
+                    total_vendas += float(venda["preco"])
+                    banner = BannerVenda(cliente=venda["cliente"], produto=venda["produto"], foto_cliente=venda["foto_cliente"],
+                                         foto_produto=venda["foto_produto"],
+                                         data=venda["data"], preco=venda["preco"], quantidade=venda["quantidade"], unidade=venda["unidade"])
+                    lista_vendas.add_widget(banner)
+            except:
+                pass
+
+        # Preencher o total de vendas
+        pagina_todasvendas.ids["label_total_vendas"].text = f"[color=#000]Total de Vendas:[/color] [b]R$ {total_vendas}[/b]"
+
+        # Redirecionar para pagina todasvendaspage
+        self.mudar_tela("todasvendaspage")
+
+    def sair_todas_vendas(self):
+        foto_perfil = self.root.ids["foto_perfil"]
+        foto_perfil.source = f"icones/fotos_perfil/{self.avatar}"
+
+        self.mudar_tela("ajustespage")
+
+
 MainApp().run()
