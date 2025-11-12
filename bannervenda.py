@@ -4,7 +4,6 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.uix.floatlayout import FloatLayout
 from kivy.graphics import Color, Rectangle
 
-
 class BannerVenda(GridLayout):
     def __init__(self, **kwargs):
         self.rows = 1
